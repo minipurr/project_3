@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>記帳小工具 (Google Sheets)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer onload="onGisLoaded()"></script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23cdec96' stroke='%23e2e8c0' stroke-width='2'/%3E%3Ccircle cx='50' cy='50' r='30' fill='white' stroke='%235a6441' stroke-width='2'/%3E%3Cpath d='M30 35 l-8 -10 a2 2 0 0 1 3.5 -1.5 l7 6z' fill='white' stroke='%235a6441' stroke-width='2'/%3E%3Cpath d='M70 35 l8 -10 a2 2 0 0 0 -3.5 -1.5 l-7 6z' fill='white' stroke='%235a6441' stroke-width='2'/%3E%3Ccircle cx='42' cy='45' r='2' fill='%235a6441'/%3E%3Ccircle cx='58' cy='45' r='2' fill='%235a6441'/%3E%3Cpath d='M47 52 q3 3 6 0' fill='none' stroke='%235a6441' stroke-width='2' stroke-linecap='round'/%3E%3Ctext x='50' y='72' font-family='Arial, sans-serif' font-size='22' font-weight='bold' fill='%234a5c2a' text-anchor='middle'%3E$%3C/text%3E%3C/svg%3E">
+
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23cdec96' stroke='%23e2e8c0' stroke-width='2'/%3E%3Ccircle cx='50' cy='50' r='30' fill='white' stroke='%235a6441' stroke-width='2'/%3E%3Cpath d='M30 35 l-8 -10 a2 2 0 0 1 3.5 -1.5 l7 6z' fill='white' stroke='%235a6441' stroke-width='2'/%3E%3Cpath d='M70 35 l8 -10 a2 2 0 0 0 -3.5 -1.5 l-7 6z' fill='white' stroke='%235a6441' stroke-width='2'/%3E%3Ccircle cx='42' cy='45' r='2' fill='%235a6441'/%3E%3Ccircle cx='58' cy='45' r='2' fill='%235a6441'/%3E%3Cpath d='M47 52 q3 3 6 0' fill='none' stroke='%235a6441' stroke-width='2' stroke-linecap='round'/%3E%3Ctext x='50' y='72' font-family='Arial, sans-serif' font-size='22' font-weight='bold' fill='%234a5c2a' text-anchor='middle'%3E$%3C/text%3E%3C/svg%3E">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+</head>
+
+<body>
+  <header class="container">
+    <div class="row space-between center">
+      <h1>記帳工具</h1>
+      <div class="row gap">
+        <button id="btnSignIn" class="btn primary" disabled>登入 Google</button>
+        <button id="btnSignOut" class="btn" disabled>登出</button>
+      </div>
+    </div>
+    <p class="muted">資料同步至 Google 試算表：記帳紀錄 / 欄位表</p>
+  </header>
+
+  <main class="container grid">
+    <section class="card">
+      <h2>新增紀錄</h2>
+      <form id="recordForm" class="form">
+        <div class="grid2">
+          <label>日期 <input id="fDate" type="date" required /></label>
+          <label>類型
+            <select id="fType" required>
+              <option value="支出">支出</option>
+              <option value="收入">收入</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid2">
+          <label>分類 <select id="fCategory" required></select></label>
+          <label>付款方式 <select id="fPayment" required></select></label>
+        </div>
+
+        <div class="grid2">
+          <label>金額 <input id="fAmount" type="number" min="0" step="1" inputmode="numeric" required /></label>
+          <label>說明 <input id="fDescription" type="text" placeholder="選填描述" /></label>
+        </div>
+
+        <div class="row gap">
+          <button id="btnSubmit" class="btn primary" type="submit" disabled>儲存並送出</button>
+          <button id="btnReload" class="btn" type="button" disabled>重新讀取</button>
+        </div>
+        <p id="status" class="status muted"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="row space-between center">
+        <h2>每月概覽</h2>
+        <input id="monthPicker" type="month" disabled />
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="muted">收入</div><div id="sumIncome" class="big">0</div></div>
+        <div class="stat"><div class="muted">支出</div><div id="sumExpense" class="big">0</div></div>
+        <div class="stat"><div class="muted">結餘</div><div id="sumNet" class="big">0</div></div>
+      </div>
+
+      <h3>支出分類佔比</h3>
+      <div id="categoryBreakdown" class="breakdown"></div>
+
+      <h3>支付方式統計 (Payment)</h3>
+      <div id="paymentBreakdown" class="breakdown"></div>
+    </section>
+
+    <section class="card full">
+      <div class="row space-between center">
+        <h2>本月明細</h2>
+        <button id="btnRefresh" class="btn" disabled>刷新列表</button>
+      </div>
+      <div class="tableWrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>類型</th>
+              <th>分類</th>
+              <th class="right">金額</th>
+              <th>說明</th>
+              <th>付款方式</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
